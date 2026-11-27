@@ -335,9 +335,19 @@
             border: 1px solid var(--border);
             padding: 1.5rem;
             margin-bottom: 1.5rem;
+            overflow-x: auto;
         }
 
-        .card-box h3 { margin-bottom: 1rem; font-size: 1.08rem; }
+        .card-box-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 1rem;
+            gap: 0.75rem;
+            flex-wrap: wrap;
+        }
+
+        .card-box h3 { font-size: 1.08rem; }
 
         table { width: 100%; border-collapse: collapse; }
         th, td {
@@ -348,6 +358,14 @@
             vertical-align: middle;
         }
         th { color: var(--muted); font-weight: 600; background: #f8fafc; }
+
+        code.pass-chip {
+            background: #f1f5f9;
+            padding: 2px 8px;
+            border-radius: 6px;
+            font-family: Consolas, monospace;
+            font-size: 0.85rem;
+        }
 
         .badge-admin { background: #fef3c7; color: #b45309; padding: 3px 8px; border-radius: 6px; font-size: 0.78rem; font-weight: 700; }
         .badge-user { background: #e0e7ff; color: #4338ca; padding: 3px 8px; border-radius: 6px; font-size: 0.78rem; font-weight: 700; }
@@ -643,12 +661,18 @@
                 </div>
 
                 <div class="card-box">
-                    <h3 data-i18n="usersListTitle">قائمة المستخدمين والمسؤولين</h3>
+                    <div class="card-box-header">
+                        <h3 data-i18n="usersListTitle">قائمة المستخدمين والمسؤولين</h3>
+                        <button class="btn btn-guest btn-sm" type="button" onclick="togglePasswordsVisibility()">
+                            <i class="fa-solid fa-key"></i> <span id="toggle-pass-label" data-i18n="togglePassBtn">إظهار / إخفاء كلمات السر</span>
+                        </button>
+                    </div>
                     <table>
                         <thead>
                             <tr>
                                 <th>#</th>
                                 <th data-i18n="colUsername">اسم المستخدم</th>
+                                <th data-i18n="passwordLabel">كلمة المرور</th>
                                 <th data-i18n="colRole">الدور</th>
                             </tr>
                         </thead>
@@ -760,20 +784,13 @@
                 <label data-i18n="passwordLabel">كلمة المرور</label>
                 <input type="password" id="auth-password">
             </div>
-            <div class="form-group hidden" id="role-select-group">
-                <label data-i18n="accountTypeLabel">نوع الحساب</label>
-                <select id="auth-role">
-                    <option value="USER">USER</option>
-                    <option value="ADMIN">ADMIN</option>
-                </select>
-            </div>
             <button class="btn" style="width: 100%;" onclick="submitAuth()" data-i18n="confirmBtn">تأكيد</button>
             <button class="btn btn-guest" style="width: 100%; margin-top: 0.5rem;" onclick="closeModal('auth-modal')" data-i18n="cancelBtn">إلغاء</button>
         </div>
     </div>
 
     <script>
-        const STORAGE_KEY = 'bookshelf_full_state_v2';
+        const STORAGE_KEY = 'bookshelf_full_state_v3';
         const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
 
         const i18n = {
@@ -817,6 +834,7 @@
                 statAdmins: "المسؤولون",
                 latestBookLabel: "أحدث كتاب مضاف:",
                 usersListTitle: "قائمة المستخدمين والمسؤولين",
+                togglePassBtn: "إظهار / إخفاء كلمات السر",
                 colUsername: "اسم المستخدم",
                 colRole: "الدور",
                 editBookBtn: "تعديل الكتاب",
@@ -833,7 +851,6 @@
                 cancelBtn: "إلغاء",
                 editSummaryTitle: "تعديل الملخص",
                 passwordLabel: "كلمة المرور",
-                accountTypeLabel: "نوع الحساب",
                 confirmBtn: "تأكيد",
                 guestName: "زائر",
                 noBooks: "لا توجد كتب مطابقة.",
@@ -884,6 +901,7 @@
                 statAdmins: "Administrators",
                 latestBookLabel: "Latest Added Book:",
                 usersListTitle: "System Users & Administrators",
+                togglePassBtn: "Show / Hide Passwords",
                 colUsername: "Username",
                 colRole: "Role",
                 editBookBtn: "Edit Book",
@@ -900,7 +918,6 @@
                 cancelBtn: "Cancel",
                 editSummaryTitle: "Edit Summary",
                 passwordLabel: "Password",
-                accountTypeLabel: "Account Role",
                 confirmBtn: "Confirm",
                 guestName: "Guest",
                 noBooks: "No matching books found.",
@@ -915,7 +932,7 @@
 
         const defaultState = {
             lang: "ar",
-            session: { active: false, user: null }, // active: true when logged in or entered as guest
+            session: { active: false, user: null },
             categories: ["رواية", "أدب عربي", "تاريخ"],
             books: [
                 {
@@ -939,6 +956,7 @@
             ],
             users: [
                 { username: "admin", passwordHash: "admin123", role: "ADMIN" },
+                { username: "admin2", passwordHash: "admin1234", role: "ADMIN" },
                 { username: "user", passwordHash: "user123", role: "USER" }
             ],
             summaries: [
@@ -960,6 +978,7 @@
         let selectedCategory = 'ALL';
         let activeBookId = null;
         let editingSummaryId = null;
+        let showPasswordsInTable = true;
 
         function t(key) {
             const lang = state.lang === 'en' ? 'en' : 'ar';
@@ -1088,7 +1107,6 @@
             document.getElementById('auth-username').value = '';
             document.getElementById('auth-password').value = '';
             document.getElementById('auth-modal-title').innerText = mode === 'login' ? t('login') : t('register');
-            document.getElementById('role-select-group').classList.toggle('hidden', mode === 'login');
             document.getElementById('auth-modal').style.display = 'flex';
         }
 
@@ -1103,7 +1121,7 @@
             if (authMode === 'login') {
                 const found = state.users.find(x => x.username === u && x.passwordHash === p);
                 if (!found) {
-                    alert('Invalid credentials. (Admin: admin / admin123)');
+                    alert('Invalid credentials. (Admins: admin / admin123 or admin2 / admin1234)');
                     return;
                 }
                 currentUser = { username: found.username, role: found.role };
@@ -1112,7 +1130,7 @@
                     alert('Username already exists.');
                     return;
                 }
-                const role = document.getElementById('auth-role').value;
+                const role = 'USER';
                 state.users.push({ username: u, passwordHash: p, role });
                 currentUser = { username: u, role };
             }
@@ -1490,6 +1508,11 @@
             refreshAdminViews();
         }
 
+        function togglePasswordsVisibility() {
+            showPasswordsInTable = !showPasswordsInTable;
+            refreshAdminViews();
+        }
+
         // Admin Reports & Users
         function refreshAdminViews() {
             document.getElementById('stat-books-count').innerText = state.books.length;
@@ -1505,16 +1528,21 @@
                 latestEl.innerText = '—';
             }
 
+            const isAdmin = currentUser && currentUser.role === 'ADMIN';
             const usersBody = document.getElementById('users-table-body');
             usersBody.innerHTML = '';
             state.users.forEach((u, idx) => {
                 const badge = u.role === 'ADMIN'
                     ? `<span class="badge-admin">ADMIN</span>`
                     : `<span class="badge-user">USER</span>`;
+                const passText = !isAdmin
+                    ? '••••••••'
+                    : (showPasswordsInTable ? u.passwordHash : '••••••••');
                 usersBody.innerHTML += `
                     <tr>
                         <td>${idx + 1}</td>
                         <td><strong>${u.username}</strong></td>
+                        <td><code class="pass-chip">${passText}</code></td>
                         <td>${badge}</td>
                     </tr>
                 `;
