@@ -1,526 +1,566 @@
-#include <windows.h>
 #include <iostream>
 #include <fstream>
-#include <sstream>
 #include <vector>
 #include <string>
-#include <cstdlib>
-#include <stdexcept>
-#include <limits>
+#include <algorithm>
 
 using namespace std;
 
-// ألوان بسيطة ومرتبة لويندوز Console
-namespace Color {
-    inline void set(int code) {
-        SetConsoleTextAttribute(GetStdHandle(STD_OUTPUT_HANDLE), code);
-    }
-    const int RESET   = 7;
-    const int CYAN    = 11;
-    const int GREEN   = 10;
-    const int YELLOW  = 14;
-    const int RED     = 12;
-    const int MAGENTA = 13;
-}
-
-void pauseScreen() {
-    Color::set(Color::YELLOW);
-    cout << "\nاضغطي Enter للعودة للقائمة...";
-    Color::set(Color::RESET);
-    cin.get();
-}
-
-void clearScreen() {
-    system("cls");
-    system("chcp 65001 > nul");
-}
-
-// ==================== 1. MODELS ====================
 struct Book {
     int id;
     string title;
     string author;
     int year;
+    vector<string> categories;
     string description;
-    string coverRef;
 };
 
 struct User {
     string username;
     string password;
-    string role; // "ADMIN" أو "USER"
+    string role; // "ADMIN" or "USER"
 };
 
-// ==================== 2. DATA LAYER ====================
-class BookRepository {
+struct Summary {
+    int id;
+    int bookId;
+    string authorUsername;
+    string text;
+};
+
+struct Report {
+    int id;
+    string reporter;
+    string reason;
+    int summaryId;
+    string status; // "pending", "reviewed", "dismissed", "content removed"
+};
+
+class BookShelfApp {
 private:
-    string filePath;
+    vector<Book> books;
+    vector<User> users;
+    vector<Summary> summaries;
+    vector<Report> reports;
+    User* currentUser = nullptr;
+
+    string toLowerStr(string s) {
+        for (char& c : s) {
+            if (c >= 'A' && c <= 'Z') c = char(c - 'A' + 'a');
+        }
+        return s;
+    }
+
+    string trimStr(const string& s) {
+        size_t start = s.find_first_not_of(" \t\r\n");
+        if (start == string::npos) return "";
+        size_t end = s.find_last_not_of(" \t\r\n");
+        return s.substr(start, end - start + 1);
+    }
+
+    vector<string> splitByPipe(const string& line) {
+        vector<string> parts;
+        size_t start = 0, pos = 0;
+        while ((pos = line.find('|', start)) != string::npos) {
+            parts.push_back(line.substr(start, pos - start));
+            start = pos + 1;
+        }
+        parts.push_back(line.substr(start));
+        return parts;
+    }
+
+    vector<string> splitByComma(const string& text) {
+        vector<string> items;
+        size_t start = 0, pos = 0;
+        while ((pos = text.find(',', start)) != string::npos) {
+            string item = trimStr(text.substr(start, pos - start));
+            if (!item.empty()) items.push_back(item);
+            start = pos + 1;
+        }
+        string last = trimStr(text.substr(start));
+        if (!last.empty()) items.push_back(last);
+        return items;
+    }
+
+    string joinByComma(const vector<string>& items) {
+        string out;
+        for (size_t i = 0; i < items.size(); ++i) {
+            if (i > 0) out += ", ";
+            out += items[i];
+        }
+        return out;
+    }
 
 public:
-    BookRepository(const string& path = "books.txt") : filePath(path) {}
-
-    void addBook(const Book& book) {
-        ofstream out(filePath, ios::app);
-        if (!out.is_open()) {
-            throw runtime_error("تعذر فتح ملف الكتب للكتابة.");
+    BookShelfApp() {
+        loadUsers();
+        loadBooks();
+        if (summaries.empty()) {
+            summaries.push_back({1, 1, "user", "An inspiring journey following a young shepherd in search of his treasure."});
         }
-        out << book.id << "|"
-            << book.title << "|"
-            << book.author << "|"
-            << book.year << "|"
-            << book.description << "|"
-            << book.coverRef << "\n";
+    }
+
+    void loadUsers() {
+        users.clear();
+        ifstream in("users.txt");
+        string line;
+        while (getline(in, line)) {
+            line = trimStr(line);
+            if (line.empty()) continue;
+            auto parts = splitByPipe(line);
+            if (parts.size() >= 3) {
+                users.push_back({trimStr(parts[0]), trimStr(parts[1]), trimStr(parts[2])});
+            }
+        }
+        in.close();
+
+        ensureDefaultUser("admin", "admin123", "ADMIN");
+        ensureDefaultUser("admin2", "admin1234", "ADMIN");
+        ensureDefaultUser("user", "user123", "USER");
+        saveUsers();
+    }
+
+    void ensureDefaultUser(const string& u, const string& p, const string& r) {
+        for (const auto& existing : users) {
+            if (existing.username == u) return;
+        }
+        users.push_back({u, p, r});
+    }
+
+    void saveUsers() {
+        ofstream out("users.txt");
+        for (const auto& u : users) {
+            out << u.username << "|" << u.password << "|" << u.role << "\n";
+        }
         out.close();
     }
 
-    vector<Book> getAllBooks() {
-        vector<Book> books;
-        ifstream in(filePath);
-        if (!in.is_open()) return books;
-
+    void loadBooks() {
+        books.clear();
+        ifstream in("books.txt");
         string line;
         while (getline(in, line)) {
+            line = trimStr(line);
             if (line.empty()) continue;
-            stringstream ss(line);
-            string idStr, title, author, yearStr, desc, cover;
-
-            if (getline(ss, idStr, '|') &&
-                getline(ss, title, '|') &&
-                getline(ss, author, '|') &&
-                getline(ss, yearStr, '|') &&
-                getline(ss, desc, '|') &&
-                getline(ss, cover)) {
+            auto parts = splitByPipe(line);
+            if (parts.size() >= 5) {
                 Book b;
-                b.id = stoi(idStr);
-                b.title = title;
-                b.author = author;
-                b.year = stoi(yearStr);
-                b.description = desc;
-                b.coverRef = cover;
+                b.id = stoi(trimStr(parts[0]));
+                b.title = trimStr(parts[1]);
+                b.author = trimStr(parts[2]);
+                b.year = stoi(trimStr(parts[3]));
+                b.categories = splitByComma(parts[4]);
+                b.description = (parts.size() >= 6) ? trimStr(parts[5]) : "";
                 books.push_back(b);
             }
         }
         in.close();
-        return books;
+
+        if (books.empty()) {
+            books.push_back({1, "The Alchemist", "Paulo Coelho", 1988, {"Fiction", "Philosophy"}, "A story about following your personal legend and dreams."});
+            books.push_back({2, "Clean Code", "Robert C. Martin", 2008, {"Software Engineering", "Technology"}, "A handbook of agile software craftsmanship and best practices."});
+            books.push_back({3, "1984", "George Orwell", 1949, {"Dystopian", "Classics"}, "A haunting novel exploring totalitarian control and surveillance."});
+            saveBooks();
+        }
     }
 
-    Book* getBookById(int id, vector<Book>& books) {
-        for (auto& b : books) {
-            if (b.id == id) return &b;
+    void saveBooks() {
+        ofstream out("books.txt");
+        for (const auto& b : books) {
+            out << b.id << "|" << b.title << "|" << b.author << "|" << b.year << "|"
+                << joinByComma(b.categories) << "|" << b.description << "\n";
         }
-        return nullptr;
-    }
-};
-
-class UserRepository {
-private:
-    string filePath;
-
-public:
-    UserRepository(const string& path = "users.txt") : filePath(path) {}
-
-    void addUser(const User& user) {
-        ofstream out(filePath, ios::app);
-        if (!out.is_open()) {
-            throw runtime_error("تعذر فتح ملف المستخدمين للكتابة.");
-        }
-        out << user.username << "|" << user.password << "|" << user.role << "\n";
         out.close();
     }
 
-    vector<User> getAllUsers() {
-        vector<User> users;
-        ifstream in(filePath);
-        if (!in.is_open()) return users;
-
-        string line;
-        while (getline(in, line)) {
-            if (line.empty()) continue;
-            stringstream ss(line);
-            string uname, pass, role;
-
-            if (getline(ss, uname, '|') &&
-                getline(ss, pass, '|') &&
-                getline(ss, role)) {
-                users.push_back({uname, pass, role});
-            }
-        }
-        in.close();
-        return users;
-    }
-};
-
-// ==================== 3. APPLICATION LAYER ====================
-class AuthService {
-private:
-    UserRepository& repo;
-    User* currentUser = nullptr;
-
-public:
-    AuthService(UserRepository& r) : repo(r) {}
-
-    ~AuthService() {
-        logout();
-    }
-
-    bool registerUser(const string& username, const string& password, const string& role = "USER") {
-        if (username.empty() || password.empty()) {
-            throw invalid_argument("اسم المستخدم وكلمة المرور مطلوبة.");
-        }
-        vector<User> users = repo.getAllUsers();
-        for (const auto& u : users) {
-            if (u.username == username) {
-                return false;
-            }
-        }
-        repo.addUser({username, password, role});
-        return true;
-    }
-
     bool login(const string& username, const string& password) {
-        vector<User> users = repo.getAllUsers();
         for (auto& u : users) {
             if (u.username == username && u.password == password) {
-                logout();
-                currentUser = new User(u);
+                currentUser = &u;
                 return true;
             }
         }
         return false;
     }
 
-    void logout() {
-        if (currentUser != nullptr) {
-            delete currentUser;
-            currentUser = nullptr;
-        }
-    }
+    bool registerUser(const string& username, const string& password) {
+        string cleanU = trimStr(username);
+        string cleanP = trimStr(password);
+        if (cleanU.empty() || cleanP.empty()) return false;
 
-    User* getCurrentUser() const { return currentUser; }
-    bool isLoggedIn() const { return currentUser != nullptr; }
-    bool isAdmin() const { return currentUser != nullptr && currentUser->role == "ADMIN"; }
-};
-
-class BookService {
-private:
-    BookRepository& repo;
-
-public:
-    BookService(BookRepository& r) : repo(r) {}
-
-    void addBook(const string& title, const string& author, int year,
-                 const string& description, const string& coverRef) {
-        if (title.empty() || author.empty()) {
-            throw invalid_argument("عنوان الكتاب واسم المؤلف مطلوبان.");
-        }
-        if (year < 0 || year > 2100) {
-            throw invalid_argument("سنة النشر غير صالحة.");
-        }
-
-        vector<Book> current = repo.getAllBooks();
-        int nextId = (int)current.size() + 1;
-
-        Book b{nextId, title, author, year, description, coverRef};
-        repo.addBook(b);
-    }
-
-    vector<Book> listBooks() { return repo.getAllBooks(); }
-
-    Book* viewBookDetails(int id, vector<Book>& books) {
-        return repo.getBookById(id, books);
-    }
-
-    vector<Book> searchBooks(const string& query) {
-        vector<Book> all = repo.getAllBooks();
-        vector<Book> results;
-        if (query.empty()) return results;
-
-        for (const auto& b : all) {
-            if (b.title.find(query) != string::npos || b.author.find(query) != string::npos) {
-                results.push_back(b);
-            }
-        }
-        return results;
-    }
-};
-
-class ReportService {
-private:
-    BookRepository& bookRepo;
-    UserRepository& userRepo;
-
-public:
-    ReportService(BookRepository& br, UserRepository& ur) : bookRepo(br), userRepo(ur) {}
-
-    void generateSummaryReport() {
-        vector<Book> books = bookRepo.getAllBooks();
-        vector<User> users = userRepo.getAllUsers();
-
-        int adminCount = 0;
-        int regularUserCount = 0;
         for (const auto& u : users) {
-            if (u.role == "ADMIN") adminCount++;
-            else regularUserCount++;
+            if (toLowerStr(u.username) == toLowerStr(cleanU)) {
+                return false;
+            }
         }
+        users.push_back({cleanU, cleanP, "USER"});
+        saveUsers();
+        currentUser = &users.back();
+        return true;
+    }
 
-        Color::set(Color::MAGENTA);
-        cout << "\n+------------------------------------------+\n";
-        cout << "|        تقرير إحصائيات نظام BookShelf      |\n";
-        cout << "+------------------------------------------+\n";
-        Color::set(Color::RESET);
+    void logout() {
+        currentUser = nullptr;
+    }
 
-        cout << "إجمالي الكتب المسجلة : " << books.size() << "\n";
-        cout << "إجمالي الحسابات      : " << users.size() << "\n";
-        cout << " - المسؤولون (ADMIN) : " << adminCount << "\n";
-        cout << " - المستخدمون (USER) : " << regularUserCount << "\n";
+    bool isAdmin() const {
+        return currentUser != nullptr && currentUser->role == "ADMIN";
+    }
 
-        if (!books.empty()) {
-            const auto& lastBook = books.back();
-            cout << "أحدث كتاب مضاف       : [" << lastBook.title << "] - " << lastBook.author << "\n";
+    void listBooks() {
+        cout << "\n=== Book Catalog ===\n";
+        if (books.empty()) {
+            cout << "No books available.\n";
+            return;
         }
-        Color::set(Color::MAGENTA);
-        cout << "+------------------------------------------+\n";
-        Color::set(Color::RESET);
+        for (const auto& b : books) {
+            cout << "[" << b.id << "] " << b.title << " - " << b.author
+                 << " (" << b.year << ") | Categories: " << joinByComma(b.categories) << "\n";
+        }
+    }
+
+    void viewBookDetails(int bookId) {
+        for (const auto& b : books) {
+            if (b.id == bookId) {
+                cout << "\n--- Book Details ---\n";
+                cout << "Title: " << b.title << "\n";
+                cout << "Author: " << b.author << "\n";
+                cout << "Year: " << b.year << "\n";
+                cout << "Categories: " << joinByComma(b.categories) << "\n";
+                cout << "Description: " << b.description << "\n";
+                cout << "--- Summaries ---\n";
+                bool foundSummary = false;
+                for (const auto& s : summaries) {
+                    if (s.bookId == bookId) {
+                        foundSummary = true;
+                        cout << "  * [Summary #" << s.id << "] by " << s.authorUsername << ": " << s.text << "\n";
+                    }
+                }
+                if (!foundSummary) cout << "  No summaries for this book yet.\n";
+                return;
+            }
+        }
+        cout << "Book not found.\n";
+    }
+
+    void searchBooks(const string& keyword) {
+        string q = toLowerStr(trimStr(keyword));
+        cout << "\n=== Search Results for: " << keyword << " ===\n";
+        bool any = false;
+        for (const auto& b : books) {
+            if (toLowerStr(b.title).find(q) != string::npos ||
+                toLowerStr(b.author).find(q) != string::npos) {
+                cout << "[" << b.id << "] " << b.title << " - " << b.author << "\n";
+                any = true;
+            }
+        }
+        if (!any) cout << "No matching books found.\n";
+    }
+
+    void addBook() {
+        if (!isAdmin()) {
+            cout << "Only administrators can add books.\n";
+            return;
+        }
+        cin.ignore();
+        Book b;
+        b.id = books.empty() ? 1 : (books.back().id + 1);
+        cout << "Book title: ";
+        getline(cin, b.title);
+        cout << "Author name: ";
+        getline(cin, b.author);
+        cout << "Publication year: ";
+        cin >> b.year;
+        cin.ignore();
+
+        string catsLine;
+        cout << "Categories (comma-separated, e.g. Fiction, History): ";
+        getline(cin, catsLine);
+        b.categories = splitByComma(catsLine);
+        if (b.categories.empty()) b.categories.push_back("General");
+
+        cout << "Description: ";
+        getline(cin, b.description);
+
+        books.push_back(b);
+        saveBooks();
+        cout << "Book added successfully.\n";
+    }
+
+    void editBook(int bookId) {
+        if (!isAdmin()) {
+            cout << "Only administrators can edit books.\n";
+            return;
+        }
+        for (auto& b : books) {
+            if (b.id == bookId) {
+                cin.ignore();
+                string input;
+                cout << "New title (" << b.title << "): ";
+                getline(cin, input);
+                if (!trimStr(input).empty()) b.title = trimStr(input);
+
+                cout << "New author (" << b.author << "): ";
+                getline(cin, input);
+                if (!trimStr(input).empty()) b.author = trimStr(input);
+
+                cout << "New year (" << b.year << "): ";
+                getline(cin, input);
+                if (!trimStr(input).empty()) b.year = stoi(trimStr(input));
+
+                cout << "New categories (" << joinByComma(b.categories) << "): ";
+                getline(cin, input);
+                if (!trimStr(input).empty()) b.categories = splitByComma(input);
+
+                cout << "New description: ";
+                getline(cin, input);
+                if (!trimStr(input).empty()) b.description = trimStr(input);
+
+                saveBooks();
+                cout << "Book updated successfully.\n";
+                return;
+            }
+        }
+        cout << "Book not found.\n";
+    }
+
+    void addSummary(int bookId) {
+        if (currentUser == nullptr) {
+            cout << "Please sign in to submit a summary.\n";
+            return;
+        }
+        cin.ignore();
+        string text;
+        cout << "Enter your summary: ";
+        getline(cin, text);
+        text = trimStr(text);
+        if (text.empty()) {
+            cout << "Summary text cannot be empty.\n";
+            return;
+        }
+        int nextId = summaries.empty() ? 1 : (summaries.back().id + 1);
+        summaries.push_back({nextId, bookId, currentUser->username, text});
+        cout << "Summary published.\n";
+    }
+
+    void editOrDeleteOwnSummary(int summaryId, bool isDelete) {
+        if (currentUser == nullptr) {
+            cout << "Please sign in first.\n";
+            return;
+        }
+        for (size_t i = 0; i < summaries.size(); ++i) {
+            if (summaries[i].id == summaryId) {
+                if (summaries[i].authorUsername != currentUser->username && !isAdmin()) {
+                    cout << "You can only edit or delete your own summaries.\n";
+                    return;
+                }
+                if (isDelete) {
+                    summaries.erase(summaries.begin() + i);
+                    cout << "Summary deleted.\n";
+                } else {
+                    cin.ignore();
+                    string newText;
+                    cout << "Enter updated summary text: ";
+                    getline(cin, newText);
+                    if (!trimStr(newText).empty()) {
+                        summaries[i].text = trimStr(newText);
+                        cout << "Summary updated.\n";
+                    }
+                }
+                return;
+            }
+        }
+        cout << "Summary not found.\n";
+    }
+
+    void reportSummary(int summaryId) {
+        if (currentUser == nullptr) {
+            cout << "Please sign in to submit a report.\n";
+            return;
+        }
+        cin.ignore();
+        string reason;
+        cout << "Report reason: ";
+        getline(cin, reason);
+        reason = trimStr(reason);
+        if (reason.empty()) {
+            cout << "Reason cannot be empty.\n";
+            return;
+        }
+        int nextId = reports.empty() ? 1 : (reports.back().id + 1);
+        reports.push_back({nextId, currentUser->username, reason, summaryId, "pending"});
+        cout << "Report submitted (status: pending).\n";
+    }
+
+    void manageReports() {
+        if (!isAdmin()) {
+            cout << "Only administrators can review reports.\n";
+            return;
+        }
+        cout << "\n=== Reports Queue ===\n";
+        if (reports.empty()) {
+            cout << "No reports found.\n";
+            return;
+        }
+        for (auto& r : reports) {
+            cout << "[Report #" << r.id << "] By: " << r.reporter
+                 << " | Summary #" << r.summaryId
+                 << " | Reason: " << r.reason
+                 << " | Status: " << r.status << "\n";
+        }
+        int repId;
+        cout << "Enter report ID to update (or 0 to go back): ";
+        cin >> repId;
+        if (repId == 0) return;
+
+        for (auto& r : reports) {
+            if (r.id == repId) {
+                int choice;
+                cout << "1. reviewed | 2. dismissed | 3. content removed: ";
+                cin >> choice;
+                if (choice == 1) r.status = "reviewed";
+                else if (choice == 2) r.status = "dismissed";
+                else if (choice == 3) {
+                    r.status = "content removed";
+                    summaries.erase(
+                        remove_if(summaries.begin(), summaries.end(),
+                                  [&](const Summary& s) { return s.id == r.summaryId; }),
+                        summaries.end());
+                }
+                cout << "Report status updated.\n";
+                return;
+            }
+        }
+    }
+
+    void viewAllUsersWithPasswords() {
+        if (!isAdmin()) {
+            cout << "Only administrators can view usernames and passwords.\n";
+            return;
+        }
+        cout << "\n=== Users & Administrators (Admin View) ===\n";
+        for (size_t i = 0; i < users.size(); ++i) {
+            cout << (i + 1) << ". Username: " << users[i].username
+                 << " | Password: " << users[i].password
+                 << " | Role: " << users[i].role << "\n";
+        }
+    }
+
+    void run() {
+        while (true) {
+            cout << "\n==============================\n";
+            cout << "BookShelf System\n";
+            if (currentUser == nullptr) {
+                cout << "Current Session: GUEST\n";
+            } else {
+                cout << "Current Session: " << currentUser->username << " [" << currentUser->role << "]\n";
+            }
+            cout << "==============================\n";
+            cout << "1. View Catalog\n";
+            cout << "2. View Book Details & Summaries\n";
+            cout << "3. Search Books\n";
+            cout << "4. Sign In\n";
+            cout << "5. Register New Account (USER)\n";
+            cout << "6. Sign Out\n";
+            cout << "7. Add Summary\n";
+            cout << "8. Edit or Delete Summary\n";
+            cout << "9. Report Summary\n";
+
+            if (isAdmin()) {
+                cout << "--- Admin Controls ---\n";
+                cout << "10. Add Book\n";
+                cout << "11. Edit Book\n";
+                cout << "12. Review Reports & Remove Content\n";
+                cout << "13. View All Users & Passwords\n";
+            }
+
+            cout << "0. Exit\n";
+            cout << "Choice: ";
+
+            int choice;
+            if (!(cin >> choice)) {
+                cin.clear();
+                cin.ignore(1000, '\n');
+                continue;
+            }
+
+            if (choice == 0) {
+                break;
+            } else if (choice == 1) {
+                listBooks();
+            } else if (choice == 2) {
+                int id;
+                cout << "Enter book ID: ";
+                cin >> id;
+                viewBookDetails(id);
+            } else if (choice == 3) {
+                cin.ignore();
+                string q;
+                cout << "Enter title or author keyword: ";
+                getline(cin, q);
+                searchBooks(q);
+            } else if (choice == 4) {
+                string u, p;
+                cout << "Username: ";
+                cin >> u;
+                cout << "Password: ";
+                cin >> p;
+                if (login(u, p)) {
+                    cout << "Signed in successfully.\n";
+                } else {
+                    cout << "Invalid credentials.\n";
+                }
+            } else if (choice == 5) {
+                string u, p;
+                cout << "New username: ";
+                cin >> u;
+                cout << "New password: ";
+                cin >> p;
+                if (registerUser(u, p)) {
+                    cout << "Account created with USER role.\n";
+                } else {
+                    cout << "Unable to create account (username taken or empty fields).\n";
+                }
+            } else if (choice == 6) {
+                logout();
+                cout << "Signed out.\n";
+            } else if (choice == 7) {
+                int id;
+                cout << "Enter book ID: ";
+                cin >> id;
+                addSummary(id);
+            } else if (choice == 8) {
+                int sId, act;
+                cout << "Enter summary ID: ";
+                cin >> sId;
+                cout << "1. Edit | 2. Delete: ";
+                cin >> act;
+                editOrDeleteOwnSummary(sId, act == 2);
+            } else if (choice == 9) {
+                int sId;
+                cout << "Enter summary ID to report: ";
+                cin >> sId;
+                reportSummary(sId);
+            } else if (choice == 10 && isAdmin()) {
+                addBook();
+            } else if (choice == 11 && isAdmin()) {
+                int id;
+                cout << "Enter book ID to edit: ";
+                cin >> id;
+                editBook(id);
+            } else if (choice == 12 && isAdmin()) {
+                manageReports();
+            } else if (choice == 13 && isAdmin()) {
+                viewAllUsersWithPasswords();
+            } else {
+                cout << "Invalid option or insufficient permissions.\n";
+            }
+        }
     }
 };
 
-// ==================== 4. PRESENTATION LAYER ====================
 int main() {
-    system("chcp 65001 > nul");
-
-    BookRepository bookRepo("books.txt");
-    BookService bookService(bookRepo);
-
-    UserRepository userRepo("users.txt");
-    AuthService authService(userRepo);
-
-    ReportService reportService(bookRepo, userRepo);
-
-    if (userRepo.getAllUsers().empty()) {
-        authService.registerUser("admin", "admin123", "ADMIN");
-        authService.registerUser("user", "user123", "USER");
-    }
-
-    int choice = -1;
-
-    while (choice != 0) {
-        clearScreen();
-
-        Color::set(Color::CYAN);
-        cout << "+==========================================+\n";
-        cout << "|         نظام مكتبة الكتب (BookShelf)      |\n";
-        cout << "+==========================================+\n";
-        Color::set(Color::RESET);
-
-        if (authService.isLoggedIn()) {
-            User* u = authService.getCurrentUser();
-            Color::set(Color::GREEN);
-            cout << "المستخدم: " << u->username << "  |  الصلاحية: " << u->role << "\n";
-            Color::set(Color::RESET);
-        } else {
-            Color::set(Color::YELLOW);
-            cout << "الحالة: زائر (غير مسجّل دخول)\n";
-            Color::set(Color::RESET);
-        }
-
-        cout << "--------------------------------------------\n";
-        cout << "  1. عرض جميع الكتب\n";
-        cout << "  2. عرض تفاصيل كتاب برقم الـ ID\n";
-        cout << "  3. البحث عن كتاب (عنوان / مؤلف)\n";
-
-        if (authService.isAdmin()) {
-            Color::set(Color::MAGENTA);
-            cout << "  4. [ADMIN] إضافة كتاب جديد\n";
-            cout << "  7. [ADMIN] عرض تقرير النظام والإحصائيات\n";
-            Color::set(Color::RESET);
-        }
-
-        if (!authService.isLoggedIn()) {
-            cout << "  5. تسجيل الدخول (Login)\n";
-            cout << "  6. إنشاء حساب جديد (Register)\n";
-        } else {
-            cout << "  5. تسجيل الخروج (Logout)\n";
-        }
-
-        Color::set(Color::RED);
-        cout << "  0. خروج\n";
-        Color::set(Color::RESET);
-        cout << "--------------------------------------------\n";
-        cout << "اختاري رقم الخيار: ";
-
-        if (!(cin >> choice)) {
-            cin.clear();
-            cin.ignore(numeric_limits<streamsize>::max(), '\n');
-            Color::set(Color::RED);
-            cout << "إدخال غير صحيح!\n";
-            Color::set(Color::RESET);
-            pauseScreen();
-            continue;
-        }
-        cin.ignore(numeric_limits<streamsize>::max(), '\n');
-
-        try {
-            if (choice == 1) {
-                vector<Book> books = bookService.listBooks();
-                Color::set(Color::CYAN);
-                cout << "\n=== جميع الكتب (" << books.size() << ") ===\n";
-                Color::set(Color::RESET);
-                if (books.empty()) {
-                    cout << "لا توجد كتب مسجلة حالياً.\n";
-                } else {
-                    for (const auto& b : books) {
-                        cout << "  [" << b.id << "] " << b.title << " — " << b.author << " (" << b.year << ")\n";
-                    }
-                }
-                pauseScreen();
-            }
-            else if (choice == 2) {
-                vector<Book> books = bookService.listBooks();
-                int chosenId;
-                cout << "\nأدخلي رقم الـ ID للكتاب: ";
-                cin >> chosenId;
-                cin.ignore(numeric_limits<streamsize>::max(), '\n');
-
-                Book* details = bookService.viewBookDetails(chosenId, books);
-                if (details != nullptr) {
-                    Color::set(Color::GREEN);
-                    cout << "\n=== تفاصيل الكتاب ===\n";
-                    Color::set(Color::RESET);
-                    cout << "  الرقم  : " << details->id << "\n";
-                    cout << "  العنوان: " << details->title << "\n";
-                    cout << "  المؤلف : " << details->author << "\n";
-                    cout << "  السنة  : " << details->year << "\n";
-                    cout << "  الغلاف : " << details->coverRef << "\n";
-                    cout << "  الوصف : " << details->description << "\n";
-                } else {
-                    Color::set(Color::RED);
-                    cout << "لم يتم العثور على كتاب بهذا الرقم.\n";
-                    Color::set(Color::RESET);
-                }
-                pauseScreen();
-            }
-            else if (choice == 3) {
-                string query;
-                cout << "\nأدخلي كلمة للبحث: ";
-                getline(cin, query);
-
-                vector<Book> results = bookService.searchBooks(query);
-                Color::set(Color::CYAN);
-                cout << "\n=== نتائج البحث (" << results.size() << ") ===\n";
-                Color::set(Color::RESET);
-                if (results.empty()) {
-                    cout << "لا توجد نتائج مطابقة.\n";
-                } else {
-                    for (const auto& b : results) {
-                        cout << "  [" << b.id << "] " << b.title << " — " << b.author << "\n";
-                    }
-                }
-                pauseScreen();
-            }
-            else if (choice == 4) {
-                if (!authService.isAdmin()) {
-                    Color::set(Color::RED);
-                    cout << "هذه الخاصية مخصصة للـ ADMIN فقط!\n";
-                    Color::set(Color::RESET);
-                    pauseScreen();
-                    continue;
-                }
-                string title, author, description, coverRef;
-                int year;
-
-                cout << "\n=== إضافة كتاب جديد ===\n";
-                cout << "العنوان: ";
-                getline(cin, title);
-                cout << "المؤلف: ";
-                getline(cin, author);
-                cout << "سنة النشر: ";
-                cin >> year;
-                cin.ignore(numeric_limits<streamsize>::max(), '\n');
-                cout << "الوصف: ";
-                getline(cin, description);
-                cout << "مسار الغلاف: ";
-                getline(cin, coverRef);
-
-                bookService.addBook(title, author, year, description, coverRef);
-                Color::set(Color::GREEN);
-                cout << "تمت إضافة الكتاب بنجاح!\n";
-                Color::set(Color::RESET);
-                pauseScreen();
-            }
-            else if (choice == 5) {
-                if (authService.isLoggedIn()) {
-                    authService.logout();
-                    Color::set(Color::YELLOW);
-                    cout << "تم تسجيل الخروج.\n";
-                    Color::set(Color::RESET);
-                } else {
-                    string u, p;
-                    cout << "\n=== تسجيل الدخول ===\n";
-                    cout << "اسم المستخدم: ";
-                    getline(cin, u);
-                    cout << "كلمة المرور: ";
-                    getline(cin, p);
-
-                    if (authService.login(u, p)) {
-                        Color::set(Color::GREEN);
-                        cout << "أهلاً بكِ " << u << "!\n";
-                        Color::set(Color::RESET);
-                    } else {
-                        Color::set(Color::RED);
-                        cout << "بيانات الدخول غير صحيحة.\n";
-                        Color::set(Color::RESET);
-                    }
-                }
-                pauseScreen();
-            }
-            else if (choice == 6 && !authService.isLoggedIn()) {
-                string u, p;
-                cout << "\n=== إنشاء حساب جديد ===\n";
-                cout << "اسم المستخدم: ";
-                getline(cin, u);
-                cout << "كلمة المرور: ";
-                getline(cin, p);
-
-                if (authService.registerUser(u, p, "USER")) {
-                    Color::set(Color::GREEN);
-                    cout << "تم إنشاء الحساب بنجاح!\n";
-                    Color::set(Color::RESET);
-                } else {
-                    Color::set(Color::RED);
-                    cout << "اسم المستخدم موجود مسبقاً.\n";
-                    Color::set(Color::RESET);
-                }
-                pauseScreen();
-            }
-            else if (choice == 7) {
-                if (!authService.isAdmin()) {
-                    Color::set(Color::RED);
-                    cout << "التقارير مخصصة للـ ADMIN فقط!\n";
-                    Color::set(Color::RESET);
-                    pauseScreen();
-                    continue;
-                }
-                reportService.generateSummaryReport();
-                pauseScreen();
-            }
-            else if (choice == 0) {
-                Color::set(Color::CYAN);
-                cout << "\nيعطيكِ العافية، إلى اللقاء!\n";
-                Color::set(Color::RESET);
-            }
-            else {
-                Color::set(Color::RED);
-                cout << "خيار غير موجود.\n";
-                Color::set(Color::RESET);
-                pauseScreen();
-            }
-        } catch (const exception& e) {
-            Color::set(Color::RED);
-            cerr << "خطأ: " << e.what() << "\n";
-            Color::set(Color::RESET);
-            pauseScreen();
-        }
-    }
-
+    BookShelfApp app;
+    app.run();
     return 0;
 }
