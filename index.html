@@ -1,0 +1,1558 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>BookShelf</title>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
+    <style>
+        :root {
+            --primary: #4f46e5;
+            --primary-hover: #4338ca;
+            --bg: #f8fafc;
+            --card-bg: #ffffff;
+            --text: #1e293b;
+            --muted: #64748b;
+            --border: #e2e8f0;
+            --danger: #ef4444;
+            --warning: #f59e0b;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+
+        body {
+            background-color: var(--bg);
+            color: var(--text);
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .hidden { display: none !important; }
+
+        /* Welcome Screen */
+        #welcome-screen {
+            position: fixed;
+            inset: 0;
+            background: linear-gradient(135deg, #4f46e5 0%, #1e1b4b 100%);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            z-index: 1000;
+            padding: 1rem;
+        }
+
+        .welcome-card {
+            background: #ffffff;
+            color: var(--text);
+            padding: 2.3rem;
+            border-radius: 20px;
+            max-width: 460px;
+            width: 100%;
+            text-align: center;
+            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.3);
+        }
+
+        .welcome-card i.logo-icon {
+            font-size: 3.2rem;
+            color: var(--primary);
+            margin-bottom: 0.9rem;
+        }
+
+        .welcome-card h1 {
+            font-size: 1.75rem;
+            margin-bottom: 0.45rem;
+            color: #0f172a;
+        }
+
+        .welcome-card p {
+            color: var(--muted);
+            font-size: 0.95rem;
+            margin-bottom: 1.6rem;
+        }
+
+        .auth-buttons {
+            display: flex;
+            flex-direction: column;
+            gap: 0.7rem;
+        }
+
+        .btn {
+            background: var(--primary);
+            color: white;
+            padding: 0.7rem 1.15rem;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            font-weight: 600;
+            font-size: 0.92rem;
+            transition: all 0.2s;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 0.45rem;
+        }
+
+        .btn:hover { background: var(--primary-hover); }
+        .btn-sm { padding: 0.4rem 0.75rem; font-size: 0.82rem; }
+        .btn-outline { background: transparent; color: var(--primary); border: 1px solid var(--primary); }
+        .btn-outline:hover { background: #eef2ff; }
+        .btn-guest { background: #f1f5f9; color: var(--text); }
+        .btn-guest:hover { background: #e2e8f0; }
+        .btn-danger { background: var(--danger); color: #fff; }
+        .btn-danger:hover { background: #dc2626; }
+        .btn-warning { background: var(--warning); color: #fff; }
+        .btn-warning:hover { background: #d97706; }
+
+        /* App Layout */
+        .app-container {
+            display: flex;
+            flex: 1;
+            min-height: 100vh;
+        }
+
+        .sidebar {
+            width: 265px;
+            background: var(--card-bg);
+            border-inline-end: 1px solid var(--border);
+            padding: 1.5rem;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            flex-shrink: 0;
+        }
+
+        .brand-row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin-bottom: 1.6rem;
+        }
+
+        .brand {
+            font-size: 1.25rem;
+            font-weight: bold;
+            color: var(--primary);
+            display: flex;
+            align-items: center;
+            gap: 0.65rem;
+        }
+
+        .nav-list { list-style: none; display: flex; flex-direction: column; gap: 0.45rem; }
+
+        .nav-item {
+            padding: 0.72rem 1rem;
+            border-radius: 8px;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            gap: 0.75rem;
+            color: var(--muted);
+            transition: all 0.2s;
+            font-weight: 500;
+        }
+
+        .nav-item:hover, .nav-item.active {
+            background: #eef2ff;
+            color: var(--primary);
+        }
+
+        .user-profile {
+            padding-top: 1rem;
+            border-top: 1px solid var(--border);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 0.5rem;
+        }
+
+        .user-info span { display: block; font-size: 0.85rem; }
+        .role-badge {
+            font-size: 0.7rem;
+            background: #e0e7ff;
+            color: var(--primary);
+            padding: 2px 6px;
+            border-radius: 4px;
+            font-weight: bold;
+            display: inline-block;
+            margin-top: 2px;
+        }
+
+        .main-content { flex: 1; padding: 2rem; overflow-y: auto; }
+
+        .header-bar {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 1.25rem;
+            gap: 1rem;
+            flex-wrap: wrap;
+        }
+
+        .filters-row {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            flex-wrap: wrap;
+            margin-bottom: 1.5rem;
+        }
+
+        .cat-chip {
+            padding: 0.4rem 0.9rem;
+            border-radius: 20px;
+            border: 1px solid var(--border);
+            background: var(--card-bg);
+            color: var(--muted);
+            cursor: pointer;
+            font-size: 0.85rem;
+            font-weight: 500;
+            transition: all 0.15s;
+        }
+
+        .cat-chip.active, .cat-chip:hover {
+            background: var(--primary);
+            color: #fff;
+            border-color: var(--primary);
+        }
+
+        .search-box { position: relative; width: 340px; max-width: 100%; }
+        .search-box input {
+            width: 100%;
+            padding: 0.65rem 2.4rem;
+            border-radius: 8px;
+            border: 1px solid var(--border);
+            outline: none;
+        }
+        .search-box i {
+            position: absolute;
+            inset-inline-start: 0.9rem;
+            top: 50%;
+            transform: translateY(-50%);
+            color: var(--muted);
+        }
+
+        /* Grid & Cards */
+        .grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+            gap: 1.5rem;
+        }
+
+        .book-card {
+            background: var(--card-bg);
+            border-radius: 12px;
+            border: 1px solid var(--border);
+            overflow: hidden;
+            transition: all 0.2s;
+            cursor: pointer;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .book-card:hover {
+            transform: translateY(-4px);
+            box-shadow: 0 10px 15px -3px rgba(0,0,0,0.08);
+        }
+
+        .book-cover {
+            height: 155px;
+            background: #eef2ff;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: var(--primary);
+            font-size: 3rem;
+            overflow: hidden;
+        }
+
+        .book-cover img { width: 100%; height: 100%; object-fit: cover; }
+
+        .book-details { padding: 1rem; flex: 1; display: flex; flex-direction: column; justify-content: space-between; }
+        .book-title { font-size: 1.05rem; font-weight: bold; margin-bottom: 0.25rem; }
+        .book-author { font-size: 0.85rem; color: var(--muted); margin-bottom: 0.6rem; }
+
+        .tags-row {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 0.35rem;
+            align-items: center;
+            margin-top: 0.4rem;
+        }
+
+        .tag {
+            font-size: 0.72rem;
+            background: #eef2ff;
+            color: var(--primary);
+            padding: 2px 8px;
+            border-radius: 10px;
+            font-weight: 600;
+        }
+
+        .book-year {
+            font-size: 0.75rem;
+            background: #f1f5f9;
+            color: var(--text);
+            padding: 2px 8px;
+            border-radius: 10px;
+        }
+
+        /* Stats & Tables */
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 1.5rem;
+            margin-bottom: 1.5rem;
+        }
+
+        .stat-card {
+            background: var(--card-bg);
+            padding: 1.35rem;
+            border-radius: 12px;
+            border: 1px solid var(--border);
+            display: flex;
+            align-items: center;
+            gap: 1rem;
+        }
+
+        .stat-icon {
+            width: 48px; height: 48px;
+            border-radius: 10px;
+            background: #eef2ff;
+            color: var(--primary);
+            display: flex; align-items: center; justify-content: center;
+            font-size: 1.4rem;
+            flex-shrink: 0;
+        }
+
+        .card-box {
+            background: var(--card-bg);
+            border-radius: 12px;
+            border: 1px solid var(--border);
+            padding: 1.5rem;
+            margin-bottom: 1.5rem;
+        }
+
+        .card-box h3 { margin-bottom: 1rem; font-size: 1.08rem; }
+
+        table { width: 100%; border-collapse: collapse; }
+        th, td {
+            text-align: start;
+            padding: 0.7rem 0.9rem;
+            border-bottom: 1px solid var(--border);
+            font-size: 0.9rem;
+            vertical-align: middle;
+        }
+        th { color: var(--muted); font-weight: 600; background: #f8fafc; }
+
+        .badge-admin { background: #fef3c7; color: #b45309; padding: 3px 8px; border-radius: 6px; font-size: 0.78rem; font-weight: 700; }
+        .badge-user { background: #e0e7ff; color: #4338ca; padding: 3px 8px; border-radius: 6px; font-size: 0.78rem; font-weight: 700; }
+        .status-badge { padding: 3px 8px; border-radius: 6px; font-size: 0.78rem; font-weight: 700; background: #f1f5f9; }
+
+        /* Forms & Modals */
+        .form-container {
+            max-width: 540px;
+            background: var(--card-bg);
+            padding: 2rem;
+            border-radius: 12px;
+            border: 1px solid var(--border);
+        }
+
+        .form-group { margin-bottom: 1.15rem; text-align: start; }
+        .form-group label { display: block; margin-bottom: 0.45rem; font-size: 0.9rem; font-weight: 600; }
+        .form-group input, .form-group textarea, .form-group select {
+            width: 100%;
+            padding: 0.62rem 0.8rem;
+            border-radius: 6px;
+            border: 1px solid var(--border);
+            outline: none;
+        }
+
+        .checkbox-group { display: flex; flex-wrap: wrap; gap: 0.75rem; }
+
+        .checkbox-item {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.4rem;
+            font-size: 0.88rem;
+            background: #f8fafc;
+            padding: 0.35rem 0.7rem;
+            border-radius: 6px;
+            border: 1px solid var(--border);
+            cursor: pointer;
+        }
+
+        .checkbox-item input { width: auto; }
+
+        .modal-overlay {
+            position: fixed;
+            inset: 0;
+            background: rgba(0,0,0,0.55);
+            display: none;
+            align-items: center;
+            justify-content: center;
+            z-index: 2000;
+            padding: 1rem;
+        }
+
+        .modal {
+            background: #ffffff;
+            padding: 1.75rem;
+            border-radius: 14px;
+            max-width: 600px;
+            width: 100%;
+            max-height: 88vh;
+            overflow-y: auto;
+        }
+
+        .summary-card {
+            border: 1px solid var(--border);
+            border-radius: 10px;
+            padding: 1rem;
+            margin-top: 0.75rem;
+            background: #fafbff;
+        }
+
+        .summary-meta {
+            display: flex;
+            justify-content: space-between;
+            font-size: 0.8rem;
+            color: var(--muted);
+            margin-bottom: 0.4rem;
+        }
+
+        .summary-imgs { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 0.6rem; }
+        .summary-imgs img { width: 85px; height: 85px; object-fit: cover; border-radius: 8px; border: 1px solid var(--border); }
+        .summary-actions { display: flex; gap: 0.45rem; margin-top: 0.65rem; flex-wrap: wrap; }
+
+        .empty-state {
+            grid-column: 1 / -1;
+            text-align: center;
+            padding: 2.5rem;
+            background: var(--card-bg);
+            border: 1px dashed var(--border);
+            border-radius: 12px;
+            color: var(--muted);
+        }
+
+        @media (max-width: 768px) {
+            .app-container { flex-direction: column; }
+            .sidebar { width: 100%; border-inline-end: none; border-bottom: 1px solid var(--border); }
+        }
+    </style>
+</head>
+<body>
+
+    <!-- 1. Welcome Screen -->
+    <div id="welcome-screen">
+        <div class="welcome-card">
+            <div style="display:flex; justify-content:flex-end; margin-bottom:0.5rem;">
+                <button class="btn btn-guest btn-sm" onclick="toggleLanguage()">
+                    <i class="fa-solid fa-language"></i> <span id="welcome-lang-label">English</span>
+                </button>
+            </div>
+            <i class="fa-solid fa-book-open-reader logo-icon"></i>
+            <h1 data-i18n="welcomeTitle">مرحباً بكِ في BookShelf</h1>
+            <p data-i18n="welcomeSub">نظام إدارة الكتالوج، الملخصات، والمراجعة. اختاري طريقة الدخول:</p>
+
+            <div class="auth-buttons">
+                <button class="btn" onclick="openAuthModal('login')">
+                    <i class="fa-solid fa-right-to-bracket"></i> <span data-i18n="login">تسجيل الدخول</span>
+                </button>
+                <button class="btn btn-outline" onclick="openAuthModal('register')">
+                    <i class="fa-solid fa-user-plus"></i> <span data-i18n="register">إنشاء حساب جديد</span>
+                </button>
+                <button class="btn btn-guest" onclick="enterAsGuest()">
+                    <i class="fa-solid fa-eye"></i> <span data-i18n="guest">الدخول كزائر</span>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 2. Main App -->
+    <div class="app-container">
+
+        <!-- Sidebar -->
+        <div class="sidebar">
+            <div>
+                <div class="brand-row">
+                    <div class="brand">
+                        <i class="fa-solid fa-book-bookmark"></i>
+                        BookShelf
+                    </div>
+                    <button class="btn btn-guest btn-sm" onclick="toggleLanguage()">
+                        <span id="sidebar-lang-label">EN</span>
+                    </button>
+                </div>
+
+                <ul class="nav-list">
+                    <li id="nav-catalog" class="nav-item active" onclick="switchTab('catalog', this)">
+                        <i class="fa-solid fa-layer-group"></i> <span data-i18n="navCatalog">الكتالوج والكتب</span>
+                    </li>
+                    <li id="nav-add-book" class="nav-item admin-only hidden" onclick="switchTab('add-book', this)">
+                        <i class="fa-solid fa-square-plus"></i> <span data-i18n="navAddBook">إضافة كتاب وتصنيف</span>
+                    </li>
+                    <li id="nav-moderation" class="nav-item admin-only hidden" onclick="switchTab('moderation', this)">
+                        <i class="fa-solid fa-shield-halved"></i> <span data-i18n="navModeration">البلاغات والإشراف</span>
+                    </li>
+                    <li id="nav-reports" class="nav-item admin-only hidden" onclick="switchTab('reports', this)">
+                        <i class="fa-solid fa-chart-pie"></i> <span data-i18n="navReports">الإحصائيات والمستخدمون</span>
+                    </li>
+                </ul>
+            </div>
+
+            <div>
+                <div class="user-profile">
+                    <div class="user-info">
+                        <span id="display-username" style="font-weight: bold;">زائر</span>
+                        <span id="display-role" class="role-badge">GUEST</span>
+                    </div>
+                    <button class="btn btn-outline btn-sm" onclick="logoutToWelcome()">
+                        <span data-i18n="logout">خروج</span>
+                    </button>
+                </div>
+                <button class="btn btn-guest btn-sm" style="width: 100%; margin-top: 0.65rem;" onclick="resetDemoData()">
+                    <i class="fa-solid fa-rotate-left"></i> <span data-i18n="resetData">إعادة ضبط البيانات</span>
+                </button>
+            </div>
+        </div>
+
+        <!-- Main Content -->
+        <div class="main-content">
+
+            <!-- Tab 1: Catalog -->
+            <div id="tab-catalog">
+                <div class="header-bar">
+                    <h2 data-i18n="catalogTitle">كتالوج الكتب</h2>
+                    <div class="search-box">
+                        <i class="fa-solid fa-magnifying-glass"></i>
+                        <input type="text" id="search-input" data-i18n-placeholder="searchPlaceholder" placeholder="ابحثي بالعنوان أو المؤلف..." oninput="renderCatalog()">
+                    </div>
+                </div>
+
+                <div class="filters-row" id="category-filters"></div>
+                <div class="grid" id="books-grid"></div>
+            </div>
+
+            <!-- Tab 2: Add Book & Categories (Admin) -->
+            <div id="tab-add-book" class="hidden">
+                <h2 style="margin-bottom: 1.5rem;" data-i18n="manageCatalogTitle">إدارة الكتب والتصنيفات</h2>
+
+                <div class="form-container" style="margin-bottom: 1.5rem;">
+                    <h3 style="margin-bottom: 1rem;" data-i18n="addCategoryTitle">إضافة تصنيف جديد</h3>
+                    <div style="display: flex; gap: 0.5rem;">
+                        <input type="text" id="new-category-name" data-i18n-placeholder="newCatPlaceholder" placeholder="مثال: تاريخ، أدب...">
+                        <button class="btn" type="button" onclick="handleAddCategory()" data-i18n="addBtn">إضافة</button>
+                    </div>
+                </div>
+
+                <div class="form-container">
+                    <h3 style="margin-bottom: 1rem;" data-i18n="addBookTitle">إضافة كتاب جديد</h3>
+                    <form id="add-book-form" onsubmit="handleAddBook(event)">
+                        <div class="form-group">
+                            <label data-i18n="fieldTitle">عنوان الكتاب</label>
+                            <input type="text" id="book-title" required>
+                        </div>
+                        <div class="form-group">
+                            <label data-i18n="fieldAuthor">اسم المؤلف</label>
+                            <input type="text" id="book-author" required>
+                        </div>
+                        <div class="form-group">
+                            <label data-i18n="fieldYear">سنة النشر</label>
+                            <input type="number" id="book-year" required>
+                        </div>
+                        <div class="form-group">
+                            <label data-i18n="fieldCategories">التصنيفات</label>
+                            <div id="book-categories-checkboxes" class="checkbox-group"></div>
+                        </div>
+                        <div class="form-group">
+                            <label data-i18n="fieldCover">صورة الغلاف (JPG / PNG — Max 5MB)</label>
+                            <input type="file" id="book-cover-file" accept=".jpg,.jpeg,.png,image/jpeg,image/png">
+                        </div>
+                        <div class="form-group">
+                            <label data-i18n="fieldDesc">الوصف</label>
+                            <textarea id="book-desc" rows="3"></textarea>
+                        </div>
+                        <button type="submit" class="btn" data-i18n="saveBookBtn">حفظ الكتاب</button>
+                    </form>
+                </div>
+            </div>
+
+            <!-- Tab 3: Moderation & Reports (Admin) -->
+            <div id="tab-moderation" class="hidden">
+                <h2 style="margin-bottom: 1.5rem;" data-i18n="moderationTitle">البلاغات ومراجعة المحتوى</h2>
+                <div class="card-box">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>#</th>
+                                <th data-i18n="colReporter">المبلّغ</th>
+                                <th data-i18n="colReason">السبب</th>
+                                <th data-i18n="colTarget">الهدف</th>
+                                <th data-i18n="colStatus">الحالة</th>
+                                <th data-i18n="colAction">إجراء</th>
+                            </tr>
+                        </thead>
+                        <tbody id="reports-table-body"></tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- Tab 4: Reports & Users (Admin) -->
+            <div id="tab-reports" class="hidden">
+                <h2 style="margin-bottom: 1.5rem;" data-i18n="reportsTitle">إحصائيات النظام والمستخدمون</h2>
+
+                <div class="stats-grid">
+                    <div class="stat-card">
+                        <div class="stat-icon"><i class="fa-solid fa-book"></i></div>
+                        <div>
+                            <h3 id="stat-books-count">0</h3>
+                            <p style="color: var(--muted); font-size: 0.85rem;" data-i18n="statBooks">إجمالي الكتب</p>
+                        </div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-icon"><i class="fa-solid fa-file-lines"></i></div>
+                        <div>
+                            <h3 id="stat-summaries-count">0</h3>
+                            <p style="color: var(--muted); font-size: 0.85rem;" data-i18n="statSummaries">الملخصات المنشورة</p>
+                        </div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-icon"><i class="fa-solid fa-users"></i></div>
+                        <div>
+                            <h3 id="stat-users-count">0</h3>
+                            <p style="color: var(--muted); font-size: 0.85rem;" data-i18n="statUsers">الحسابات المسجلة</p>
+                        </div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-icon"><i class="fa-solid fa-user-shield"></i></div>
+                        <div>
+                            <h3 id="stat-admins-count">0</h3>
+                            <p style="color: var(--muted); font-size: 0.85rem;" data-i18n="statAdmins">المسؤولون</p>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="card-box">
+                    <strong data-i18n="latestBookLabel">أحدث كتاب مضاف:</strong>
+                    <span id="stat-latest-book" style="color: var(--muted); margin-inline-start: 0.5rem;">—</span>
+                </div>
+
+                <div class="card-box">
+                    <h3 data-i18n="usersListTitle">قائمة المستخدمين والمسؤولين</h3>
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>#</th>
+                                <th data-i18n="colUsername">اسم المستخدم</th>
+                                <th data-i18n="colRole">الدور</th>
+                            </tr>
+                        </thead>
+                        <tbody id="users-table-body"></tbody>
+                    </table>
+                </div>
+            </div>
+
+        </div>
+    </div>
+
+    <!-- Book Details & Summaries Modal -->
+    <div id="details-modal" class="modal-overlay">
+        <div class="modal">
+            <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 0.5rem; margin-bottom: 0.5rem;">
+                <div>
+                    <h3 id="modal-title" style="color: var(--primary);"></h3>
+                    <p id="modal-author" style="color: var(--muted); font-weight: 600;"></p>
+                </div>
+                <div id="admin-book-controls" class="admin-only hidden" style="display: flex; gap: 0.4rem;">
+                    <button class="btn btn-warning btn-sm" onclick="openEditBookModal()">
+                        <i class="fa-solid fa-pen-to-square"></i> <span data-i18n="editBookBtn">تعديل الكتاب</span>
+                    </button>
+                    <button class="btn btn-danger btn-sm" onclick="deleteCurrentBook()">
+                        <i class="fa-solid fa-trash"></i> <span data-i18n="deleteBtn">حذف</span>
+                    </button>
+                </div>
+            </div>
+
+            <div id="modal-meta" class="tags-row" style="margin-bottom: 0.8rem;"></div>
+            <p id="modal-desc" style="line-height: 1.6; margin-bottom: 1.25rem;"></p>
+
+            <hr style="border: none; border-top: 1px solid var(--border); margin: 1rem 0;">
+            <h4 style="margin-bottom: 0.5rem;"><span data-i18n="summariesHeading">الملخصات</span> (<span id="modal-summaries-count">0</span>)</h4>
+            <div id="modal-summaries-list"></div>
+
+            <div id="add-summary-box" class="hidden" style="margin-top: 1.25rem; padding-top: 1rem; border-top: 1px dashed var(--border);">
+                <h4 style="margin-bottom: 0.6rem;" data-i18n="addSummaryHeading">إضافة ملخص جديد</h4>
+                <div class="form-group">
+                    <textarea id="summary-text-input" rows="3" data-i18n-placeholder="summaryPlaceholder" placeholder="اكتبي ملخصك هنا..."></textarea>
+                </div>
+                <div class="form-group">
+                    <label data-i18n="attachImagesLabel">إرفاق صور (JPG / PNG — Max 5MB)</label>
+                    <input type="file" id="summary-images-input" accept=".jpg,.jpeg,.png,image/jpeg,image/png" multiple>
+                </div>
+                <button class="btn btn-sm" onclick="handleAddSummary()" data-i18n="publishSummaryBtn">نشر الملخص</button>
+            </div>
+
+            <button class="btn btn-guest" style="margin-top: 1.5rem; width: 100%;" onclick="closeModal('details-modal')" data-i18n="closeBtn">إغلاق</button>
+        </div>
+    </div>
+
+    <!-- Edit Book Modal -->
+    <div id="edit-book-modal" class="modal-overlay">
+        <div class="modal">
+            <h3 style="margin-bottom: 1.25rem; color: var(--primary);" data-i18n="editBookModalTitle">تعديل بيانات الكتاب</h3>
+            <form id="edit-book-form" onsubmit="handleSaveEditedBook(event)">
+                <div class="form-group">
+                    <label data-i18n="fieldTitle">عنوان الكتاب</label>
+                    <input type="text" id="edit-book-title" required>
+                </div>
+                <div class="form-group">
+                    <label data-i18n="fieldAuthor">اسم المؤلف</label>
+                    <input type="text" id="edit-book-author" required>
+                </div>
+                <div class="form-group">
+                    <label data-i18n="fieldYear">سنة النشر</label>
+                    <input type="number" id="edit-book-year" required>
+                </div>
+                <div class="form-group">
+                    <label data-i18n="fieldCategories">التصنيفات</label>
+                    <div id="edit-book-categories-checkboxes" class="checkbox-group"></div>
+                </div>
+                <div class="form-group">
+                    <label data-i18n="changeCoverLabel">تغيير صورة الغلاف (اختياري)</label>
+                    <input type="file" id="edit-book-cover-file" accept=".jpg,.jpeg,.png,image/jpeg,image/png">
+                </div>
+                <div class="form-group">
+                    <label data-i18n="fieldDesc">الوصف</label>
+                    <textarea id="edit-book-desc" rows="3"></textarea>
+                </div>
+                <button type="submit" class="btn" style="width: 100%;" data-i18n="saveChangesBtn">حفظ التعديلات</button>
+                <button type="button" class="btn btn-guest" style="width: 100%; margin-top: 0.5rem;" onclick="closeModal('edit-book-modal')" data-i18n="cancelBtn">إلغاء</button>
+            </form>
+        </div>
+    </div>
+
+    <!-- Edit Summary Modal -->
+    <div id="edit-summary-modal" class="modal-overlay">
+        <div class="modal">
+            <h3 style="margin-bottom: 1rem;" data-i18n="editSummaryTitle">تعديل الملخص</h3>
+            <div class="form-group">
+                <textarea id="edit-summary-text" rows="4"></textarea>
+            </div>
+            <button class="btn" style="width: 100%;" onclick="saveEditedSummary()" data-i18n="saveChangesBtn">حفظ التعديل</button>
+            <button class="btn btn-guest" style="width: 100%; margin-top: 0.5rem;" onclick="closeModal('edit-summary-modal')" data-i18n="cancelBtn">إلغاء</button>
+        </div>
+    </div>
+
+    <!-- Auth Modal -->
+    <div id="auth-modal" class="modal-overlay">
+        <div class="modal">
+            <h3 id="auth-modal-title" style="margin-bottom: 1.25rem; text-align: center;"></h3>
+            <div class="form-group">
+                <label data-i18n="colUsername">اسم المستخدم</label>
+                <input type="text" id="auth-username">
+            </div>
+            <div class="form-group">
+                <label data-i18n="passwordLabel">كلمة المرور</label>
+                <input type="password" id="auth-password">
+            </div>
+            <div class="form-group hidden" id="role-select-group">
+                <label data-i18n="accountTypeLabel">نوع الحساب</label>
+                <select id="auth-role">
+                    <option value="USER">USER</option>
+                    <option value="ADMIN">ADMIN</option>
+                </select>
+            </div>
+            <button class="btn" style="width: 100%;" onclick="submitAuth()" data-i18n="confirmBtn">تأكيد</button>
+            <button class="btn btn-guest" style="width: 100%; margin-top: 0.5rem;" onclick="closeModal('auth-modal')" data-i18n="cancelBtn">إلغاء</button>
+        </div>
+    </div>
+
+    <script>
+        const STORAGE_KEY = 'bookshelf_full_state_v2';
+        const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
+
+        const i18n = {
+            ar: {
+                welcomeTitle: "مرحباً بكِ في BookShelf",
+                welcomeSub: "نظام إدارة الكتالوج، الملخصات، والمراجعة. اختاري طريقة الدخول:",
+                login: "تسجيل الدخول",
+                register: "إنشاء حساب جديد",
+                guest: "الدخول كزائر",
+                navCatalog: "الكتالوج والكتب",
+                navAddBook: "إضافة كتاب وتصنيف",
+                navModeration: "البلاغات والإشراف",
+                navReports: "الإحصائيات والمستخدمون",
+                logout: "خروج",
+                resetData: "إعادة ضبط البيانات",
+                catalogTitle: "كتالوج الكتب",
+                searchPlaceholder: "ابحثي بالعنوان أو المؤلف...",
+                allCategories: "الكل",
+                manageCatalogTitle: "إدارة الكتب والتصنيفات",
+                addCategoryTitle: "إضافة تصنيف جديد",
+                newCatPlaceholder: "مثال: تاريخ، أدب...",
+                addBtn: "إضافة",
+                addBookTitle: "إضافة كتاب جديد",
+                fieldTitle: "عنوان الكتاب",
+                fieldAuthor: "اسم المؤلف",
+                fieldYear: "سنة النشر",
+                fieldCategories: "التصنيفات",
+                fieldCover: "صورة الغلاف (JPG / PNG — بحد أقصى 5MB)",
+                fieldDesc: "الوصف",
+                saveBookBtn: "حفظ الكتاب",
+                moderationTitle: "البلاغات ومراجعة المحتوى",
+                colReporter: "المبلّغ",
+                colReason: "السبب",
+                colTarget: "الهدف",
+                colStatus: "الحالة",
+                colAction: "إجراء",
+                reportsTitle: "إحصائيات النظام والمستخدمون",
+                statBooks: "إجمالي الكتب",
+                statSummaries: "الملخصات المنشورة",
+                statUsers: "الحسابات المسجلة",
+                statAdmins: "المسؤولون",
+                latestBookLabel: "أحدث كتاب مضاف:",
+                usersListTitle: "قائمة المستخدمين والمسؤولين",
+                colUsername: "اسم المستخدم",
+                colRole: "الدور",
+                editBookBtn: "تعديل الكتاب",
+                deleteBtn: "حذف",
+                summariesHeading: "الملخصات",
+                addSummaryHeading: "إضافة ملخص جديد",
+                summaryPlaceholder: "اكتبي ملخصك هنا...",
+                attachImagesLabel: "إرفاق صور (JPG / PNG — بحد أقصى 5MB)",
+                publishSummaryBtn: "نشر الملخص",
+                closeBtn: "إغلاق",
+                editBookModalTitle: "تعديل بيانات الكتاب",
+                changeCoverLabel: "تغيير صورة الغلاف (اختياري)",
+                saveChangesBtn: "حفظ التعديلات",
+                cancelBtn: "إلغاء",
+                editSummaryTitle: "تعديل الملخص",
+                passwordLabel: "كلمة المرور",
+                accountTypeLabel: "نوع الحساب",
+                confirmBtn: "تأكيد",
+                guestName: "زائر",
+                noBooks: "لا توجد كتب مطابقة.",
+                noSummaries: "لا توجد ملخصات لهذا الكتاب بعد.",
+                noReports: "لا توجد بلاغات حالياً.",
+                authorPrefix: "المؤلف",
+                contributorLabel: "الكاتب",
+                editBtn: "تعديل",
+                reportBtn: "إبلاغ"
+            },
+            en: {
+                welcomeTitle: "Welcome to BookShelf",
+                welcomeSub: "Catalog, summaries, and moderation system. Choose how to continue:",
+                login: "Sign In",
+                register: "Create Account",
+                guest: "Continue as Guest",
+                navCatalog: "Catalog & Books",
+                navAddBook: "Add Book & Category",
+                navModeration: "Moderation & Reports",
+                navReports: "Reports & Users",
+                logout: "Sign Out",
+                resetData: "Reset Default Data",
+                catalogTitle: "Book Catalog",
+                searchPlaceholder: "Search by title or author...",
+                allCategories: "All",
+                manageCatalogTitle: "Manage Books & Categories",
+                addCategoryTitle: "Add New Category",
+                newCatPlaceholder: "e.g. History, Fiction...",
+                addBtn: "Add",
+                addBookTitle: "Add New Book",
+                fieldTitle: "Book Title",
+                fieldAuthor: "Author Name",
+                fieldYear: "Publication Year",
+                fieldCategories: "Categories",
+                fieldCover: "Cover Image (JPG / PNG — Max 5MB)",
+                fieldDesc: "Description",
+                saveBookBtn: "Save Book",
+                moderationTitle: "Reports & Content Moderation",
+                colReporter: "Reporter",
+                colReason: "Reason",
+                colTarget: "Target",
+                colStatus: "Status",
+                colAction: "Action",
+                reportsTitle: "System Analytics & Users",
+                statBooks: "Total Books",
+                statSummaries: "Published Summaries",
+                statUsers: "Registered Accounts",
+                statAdmins: "Administrators",
+                latestBookLabel: "Latest Added Book:",
+                usersListTitle: "System Users & Administrators",
+                colUsername: "Username",
+                colRole: "Role",
+                editBookBtn: "Edit Book",
+                deleteBtn: "Delete",
+                summariesHeading: "Summaries",
+                addSummaryHeading: "Add a Summary",
+                summaryPlaceholder: "Write your summary here...",
+                attachImagesLabel: "Attach Images (JPG / PNG — Max 5MB)",
+                publishSummaryBtn: "Publish Summary",
+                closeBtn: "Close",
+                editBookModalTitle: "Edit Book Details",
+                changeCoverLabel: "Change Cover Image (Optional)",
+                saveChangesBtn: "Save Changes",
+                cancelBtn: "Cancel",
+                editSummaryTitle: "Edit Summary",
+                passwordLabel: "Password",
+                accountTypeLabel: "Account Role",
+                confirmBtn: "Confirm",
+                guestName: "Guest",
+                noBooks: "No matching books found.",
+                noSummaries: "No summaries for this book yet.",
+                noReports: "No reports yet.",
+                authorPrefix: "Author",
+                contributorLabel: "By",
+                editBtn: "Edit",
+                reportBtn: "Report"
+            }
+        };
+
+        const defaultState = {
+            lang: "ar",
+            session: { active: false, user: null }, // active: true when logged in or entered as guest
+            categories: ["رواية", "أدب عربي", "تاريخ"],
+            books: [
+                {
+                    id: 1,
+                    title: "بداية ونهاية",
+                    author: "نجيب محفوظ",
+                    year: 1949,
+                    categories: ["رواية", "أدب عربي"],
+                    coverData: "",
+                    description: "رواية اجتماعية تناقش طموح أسرة مصرية وتحدياتها."
+                },
+                {
+                    id: 2,
+                    title: "رجال في الشمس",
+                    author: "غسان كنفاني",
+                    year: 1963,
+                    categories: ["رواية", "أدب عربي", "تاريخ"],
+                    coverData: "",
+                    description: "رواية تروي رحلة بحث عن أمل وحياة أفضل."
+                }
+            ],
+            users: [
+                { username: "admin", passwordHash: "admin123", role: "ADMIN" },
+                { username: "user", passwordHash: "user123", role: "USER" }
+            ],
+            summaries: [
+                {
+                    id: 1,
+                    bookId: 1,
+                    authorUsername: "user",
+                    text: "ملخص يركز على الصراع النفسي والاجتماعي داخل الأسرة.",
+                    date: "2026-11-27",
+                    images: []
+                }
+            ],
+            reports: []
+        };
+
+        let state = loadState();
+        let currentUser = state.session && state.session.active ? state.session.user : null;
+        let authMode = 'login';
+        let selectedCategory = 'ALL';
+        let activeBookId = null;
+        let editingSummaryId = null;
+
+        function t(key) {
+            const lang = state.lang === 'en' ? 'en' : 'ar';
+            return (i18n[lang] && i18n[lang][key]) || i18n.ar[key] || key;
+        }
+
+        function loadState() {
+            try {
+                const raw = localStorage.getItem(STORAGE_KEY);
+                if (raw) {
+                    const parsed = JSON.parse(raw);
+                    return { ...JSON.parse(JSON.stringify(defaultState)), ...parsed };
+                }
+            } catch (e) {}
+            return JSON.parse(JSON.stringify(defaultState));
+        }
+
+        function saveState() {
+            state.session = { active: true, user: currentUser };
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+        }
+
+        function applyLanguage() {
+            const isEn = state.lang === 'en';
+            document.documentElement.lang = isEn ? 'en' : 'ar';
+            document.documentElement.dir = isEn ? 'ltr' : 'rtl';
+            document.getElementById('welcome-lang-label').innerText = isEn ? 'العربية' : 'English';
+            document.getElementById('sidebar-lang-label').innerText = isEn ? 'AR' : 'EN';
+
+            document.querySelectorAll('[data-i18n]').forEach(el => {
+                const key = el.getAttribute('data-i18n');
+                el.innerText = t(key);
+            });
+
+            document.querySelectorAll('[data-i18n-placeholder]').forEach(el => {
+                const key = el.getAttribute('data-i18n-placeholder');
+                el.placeholder = t(key);
+            });
+
+            if (!currentUser) {
+                document.getElementById('display-username').innerText = t('guestName');
+            }
+        }
+
+        function toggleLanguage() {
+            state.lang = state.lang === 'ar' ? 'en' : 'ar';
+            saveState();
+            applyLanguage();
+            renderCategoryFilters();
+            renderCatalog();
+            refreshAdminViews();
+            if (activeBookId) renderSummariesForBook(activeBookId);
+        }
+
+        function resetDemoData() {
+            const keepLang = state.lang;
+            const keepSession = { active: true, user: currentUser };
+            state = JSON.parse(JSON.stringify(defaultState));
+            state.lang = keepLang;
+            state.session = keepSession;
+            saveState();
+            selectedCategory = 'ALL';
+            applyLanguage();
+            renderCategoryFilters();
+            renderCategoryCheckboxes();
+            renderCatalog();
+            refreshAdminViews();
+        }
+
+        function normalizeArabic(text) {
+            if (!text) return '';
+            return text
+                .toLowerCase()
+                .replace(/[\u064B-\u065F\u0670]/g, '')
+                .replace(/[أإآا]/g, 'ا')
+                .replace(/ة/g, 'ه')
+                .replace(/ى/g, 'ي')
+                .replace(/ؤ/g, 'و')
+                .replace(/ئ/g, 'ي')
+                .trim();
+        }
+
+        function isValidImageFile(file) {
+            const validTypes = ['image/jpeg', 'image/png'];
+            const lowerName = file.name.toLowerCase();
+            const validExt = lowerName.endsWith('.jpg') || lowerName.endsWith('.jpeg') || lowerName.endsWith('.png');
+            if (!validTypes.includes(file.type) && !validExt) {
+                alert(`Only JPG and PNG images are allowed (${file.name}).`);
+                return false;
+            }
+            if (file.size > MAX_IMAGE_BYTES) {
+                alert(`Image exceeds 5 MB limit (${file.name}).`);
+                return false;
+            }
+            return true;
+        }
+
+        function readFileAsDataURL(file) {
+            return new Promise((resolve, reject) => {
+                const reader = new FileReader();
+                reader.onload = () => resolve(reader.result);
+                reader.onerror = reject;
+                reader.readAsDataURL(file);
+            });
+        }
+
+        // Auth & Session Persistence
+        function logoutToWelcome() {
+            currentUser = null;
+            state.session = { active: false, user: null };
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+            updateUserUI(false);
+            document.getElementById('welcome-screen').classList.remove('hidden');
+        }
+
+        function enterAsGuest() {
+            currentUser = null;
+            state.session = { active: true, user: null };
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+            updateUserUI(false);
+            document.getElementById('welcome-screen').classList.add('hidden');
+        }
+
+        function openAuthModal(mode) {
+            authMode = mode;
+            document.getElementById('auth-username').value = '';
+            document.getElementById('auth-password').value = '';
+            document.getElementById('auth-modal-title').innerText = mode === 'login' ? t('login') : t('register');
+            document.getElementById('role-select-group').classList.toggle('hidden', mode === 'login');
+            document.getElementById('auth-modal').style.display = 'flex';
+        }
+
+        function submitAuth() {
+            const u = document.getElementById('auth-username').value.trim();
+            const p = document.getElementById('auth-password').value.trim();
+            if (!u || !p) {
+                alert('Please fill in username and password.');
+                return;
+            }
+
+            if (authMode === 'login') {
+                const found = state.users.find(x => x.username === u && x.passwordHash === p);
+                if (!found) {
+                    alert('Invalid credentials. (Admin: admin / admin123)');
+                    return;
+                }
+                currentUser = { username: found.username, role: found.role };
+            } else {
+                if (state.users.some(x => x.username.toLowerCase() === u.toLowerCase())) {
+                    alert('Username already exists.');
+                    return;
+                }
+                const role = document.getElementById('auth-role').value;
+                state.users.push({ username: u, passwordHash: p, role });
+                currentUser = { username: u, role };
+            }
+
+            saveState();
+            closeModal('auth-modal');
+            document.getElementById('welcome-screen').classList.add('hidden');
+            updateUserUI(false);
+        }
+
+        function updateUserUI(resetTab = true) {
+            if (currentUser) {
+                document.getElementById('display-username').innerText = currentUser.username;
+                document.getElementById('display-role').innerText = currentUser.role;
+                const isAdmin = currentUser.role === 'ADMIN';
+                document.querySelectorAll('.admin-only').forEach(el => el.classList.toggle('hidden', !isAdmin));
+            } else {
+                document.getElementById('display-username').innerText = t('guestName');
+                document.getElementById('display-role').innerText = 'GUEST';
+                document.querySelectorAll('.admin-only').forEach(el => el.classList.add('hidden'));
+            }
+            if (resetTab) {
+                switchTab('catalog', document.getElementById('nav-catalog'));
+            }
+            refreshAdminViews();
+        }
+
+        function closeModal(id) {
+            document.getElementById(id).style.display = 'none';
+        }
+
+        function switchTab(tabId, navEl) {
+            const isAdmin = currentUser && currentUser.role === 'ADMIN';
+            if ((tabId === 'add-book' || tabId === 'moderation' || tabId === 'reports') && !isAdmin) {
+                tabId = 'catalog';
+                navEl = document.getElementById('nav-catalog');
+            }
+            document.querySelectorAll('.nav-item').forEach(el => el.classList.remove('active'));
+            document.querySelectorAll('.main-content > div').forEach(el => el.classList.add('hidden'));
+            document.getElementById(`tab-${tabId}`).classList.remove('hidden');
+            if (navEl) navEl.classList.add('active');
+            if (tabId === 'reports' || tabId === 'moderation') refreshAdminViews();
+            if (tabId === 'add-book') renderCategoryCheckboxes();
+        }
+
+        // Categories & Catalog
+        function renderCategoryFilters() {
+            const container = document.getElementById('category-filters');
+            container.innerHTML = `<button class="cat-chip ${selectedCategory === 'ALL' ? 'active' : ''}" onclick="selectCategory('ALL')">${t('allCategories')}</button>`;
+            state.categories.forEach(cat => {
+                const activeClass = selectedCategory === cat ? 'active' : '';
+                container.innerHTML += `<button class="cat-chip ${activeClass}" onclick="selectCategory('${cat.replace(/'/g, "\\'")}')">${cat}</button>`;
+            });
+        }
+
+        function selectCategory(cat) {
+            selectedCategory = cat;
+            renderCategoryFilters();
+            renderCatalog();
+        }
+
+        function renderCategoryCheckboxes() {
+            const box = document.getElementById('book-categories-checkboxes');
+            box.innerHTML = '';
+            state.categories.forEach(cat => {
+                box.innerHTML += `
+                    <label class="checkbox-item">
+                        <input type="checkbox" name="bookCat" value="${cat}"> ${cat}
+                    </label>
+                `;
+            });
+        }
+
+        function handleAddCategory() {
+            const input = document.getElementById('new-category-name');
+            const name = input.value.trim();
+            if (!name) return;
+            if (!state.categories.includes(name)) {
+                state.categories.push(name);
+                saveState();
+            }
+            input.value = '';
+            renderCategoryFilters();
+            renderCategoryCheckboxes();
+        }
+
+        function renderCatalog() {
+            const q = normalizeArabic(document.getElementById('search-input').value);
+            const grid = document.getElementById('books-grid');
+
+            const filtered = state.books.filter(b => {
+                const matchesCat = selectedCategory === 'ALL' || (b.categories && b.categories.includes(selectedCategory));
+                const matchesSearch = !q ||
+                    normalizeArabic(b.title).includes(q) ||
+                    normalizeArabic(b.author).includes(q);
+                return matchesCat && matchesSearch;
+            });
+
+            grid.innerHTML = '';
+            if (filtered.length === 0) {
+                grid.innerHTML = `<div class="empty-state">${t('noBooks')}</div>`;
+                return;
+            }
+
+            filtered.forEach(b => {
+                const coverHtml = b.coverData
+                    ? `<img src="${b.coverData}" alt="${b.title}">`
+                    : `<i class="fa-solid fa-book-open"></i>`;
+                const catsHtml = (b.categories || []).map(c => `<span class="tag">${c}</span>`).join('');
+
+                grid.innerHTML += `
+                    <div class="book-card" onclick="openBookDetails(${b.id})">
+                        <div class="book-cover">${coverHtml}</div>
+                        <div class="book-details">
+                            <div>
+                                <div class="book-title">${b.title}</div>
+                                <div class="book-author">${b.author}</div>
+                            </div>
+                            <div class="tags-row">
+                                <span class="book-year">${b.year}</span>
+                                ${catsHtml}
+                            </div>
+                        </div>
+                    </div>
+                `;
+            });
+        }
+
+        async function handleAddBook(e) {
+            e.preventDefault();
+            if (!currentUser || currentUser.role !== 'ADMIN') return;
+
+            const title = document.getElementById('book-title').value.trim();
+            const author = document.getElementById('book-author').value.trim();
+            const year = parseInt(document.getElementById('book-year').value, 10);
+            const desc = document.getElementById('book-desc').value.trim();
+            const chosenCats = Array.from(document.querySelectorAll('input[name="bookCat"]:checked')).map(cb => cb.value);
+            const coverFile = document.getElementById('book-cover-file').files[0];
+
+            let coverData = "";
+            if (coverFile) {
+                if (!isValidImageFile(coverFile)) return;
+                coverData = await readFileAsDataURL(coverFile);
+            }
+
+            state.books.push({
+                id: state.books.length ? Math.max(...state.books.map(x => x.id)) + 1 : 1,
+                title,
+                author,
+                year,
+                categories: chosenCats.length ? chosenCats : [state.categories[0] || "General"],
+                coverData,
+                description: desc
+            });
+
+            saveState();
+            document.getElementById('add-book-form').reset();
+            renderCatalog();
+            refreshAdminViews();
+            switchTab('catalog', document.getElementById('nav-catalog'));
+        }
+
+        // Edit & Delete Book (Admin)
+        function openEditBookModal() {
+            const b = state.books.find(x => x.id === activeBookId);
+            if (!b || !currentUser || currentUser.role !== 'ADMIN') return;
+
+            document.getElementById('edit-book-title').value = b.title;
+            document.getElementById('edit-book-author').value = b.author;
+            document.getElementById('edit-book-year').value = b.year;
+            document.getElementById('edit-book-desc').value = b.description || '';
+
+            const container = document.getElementById('edit-book-categories-checkboxes');
+            container.innerHTML = '';
+            state.categories.forEach(cat => {
+                const isChecked = (b.categories || []).includes(cat) ? 'checked' : '';
+                container.innerHTML += `
+                    <label class="checkbox-item">
+                        <input type="checkbox" name="editBookCat" value="${cat}" ${isChecked}> ${cat}
+                    </label>
+                `;
+            });
+
+            document.getElementById('edit-book-modal').style.display = 'flex';
+        }
+
+        async function handleSaveEditedBook(e) {
+            e.preventDefault();
+            const b = state.books.find(x => x.id === activeBookId);
+            if (!b || !currentUser || currentUser.role !== 'ADMIN') return;
+
+            b.title = document.getElementById('edit-book-title').value.trim();
+            b.author = document.getElementById('edit-book-author').value.trim();
+            b.year = parseInt(document.getElementById('edit-book-year').value, 10);
+            b.description = document.getElementById('edit-book-desc').value.trim();
+
+            const chosenCats = Array.from(document.querySelectorAll('input[name="editBookCat"]:checked')).map(cb => cb.value);
+            b.categories = chosenCats.length ? chosenCats : [state.categories[0] || "General"];
+
+            const coverFile = document.getElementById('edit-book-cover-file').files[0];
+            if (coverFile) {
+                if (!isValidImageFile(coverFile)) return;
+                b.coverData = await readFileAsDataURL(coverFile);
+            }
+
+            saveState();
+            closeModal('edit-book-modal');
+            openBookDetails(activeBookId);
+            renderCatalog();
+            refreshAdminViews();
+        }
+
+        function deleteCurrentBook() {
+            if (!currentUser || currentUser.role !== 'ADMIN') return;
+            state.books = state.books.filter(x => x.id !== activeBookId);
+            state.summaries = state.summaries.filter(s => s.bookId !== activeBookId);
+            saveState();
+            closeModal('details-modal');
+            renderCatalog();
+            refreshAdminViews();
+        }
+
+        // Summaries & Details
+        function openBookDetails(bookId) {
+            activeBookId = bookId;
+            const b = state.books.find(x => x.id === bookId);
+            if (!b) return;
+
+            document.getElementById('modal-title').innerText = b.title;
+            document.getElementById('modal-author').innerText = `${t('authorPrefix')}: ${b.author}`;
+            document.getElementById('modal-desc').innerText = b.description || '';
+            document.getElementById('modal-meta').innerHTML =
+                `<span class="book-year">${b.year}</span>` +
+                (b.categories || []).map(c => `<span class="tag">${c}</span>`).join('');
+
+            const isAdmin = currentUser && currentUser.role === 'ADMIN';
+            document.getElementById('admin-book-controls').classList.toggle('hidden', !isAdmin);
+            document.getElementById('add-summary-box').classList.toggle('hidden', !currentUser);
+            renderSummariesForBook(bookId);
+            document.getElementById('details-modal').style.display = 'flex';
+        }
+
+        function renderSummariesForBook(bookId) {
+            const list = state.summaries.filter(s => s.bookId === bookId);
+            document.getElementById('modal-summaries-count').innerText = list.length;
+            const container = document.getElementById('modal-summaries-list');
+            container.innerHTML = '';
+
+            if (list.length === 0) {
+                container.innerHTML = `<p style="color: var(--muted); font-size: 0.9rem;">${t('noSummaries')}</p>`;
+                return;
+            }
+
+            list.forEach(s => {
+                const isOwner = currentUser && currentUser.username === s.authorUsername;
+                const isAdmin = currentUser && currentUser.role === 'ADMIN';
+                const imgsHtml = (s.images && s.images.length)
+                    ? `<div class="summary-imgs">${s.images.map(src => `<img src="${src}" alt="attachment">`).join('')}</div>`
+                    : '';
+
+                let actionsHtml = '';
+                if (currentUser) {
+                    if (isOwner) {
+                        actionsHtml += `<button class="btn btn-outline btn-sm" onclick="openEditSummary(${s.id})">${t('editBtn')}</button>`;
+                    }
+                    if (isOwner || isAdmin) {
+                        actionsHtml += `<button class="btn btn-danger btn-sm" onclick="adminOrOwnerDeleteSummary(${s.id})">${t('deleteBtn')}</button>`;
+                    }
+                    actionsHtml += `<button class="btn btn-guest btn-sm" onclick="reportTarget('summary', ${s.id})">${t('reportBtn')}</button>`;
+                }
+
+                container.innerHTML += `
+                    <div class="summary-card">
+                        <div class="summary-meta">
+                            <span><strong>${t('contributorLabel')}:</strong> ${s.authorUsername}</span>
+                            <span>${s.date}</span>
+                        </div>
+                        <p style="line-height: 1.55;">${s.text}</p>
+                        ${imgsHtml}
+                        <div class="summary-actions">${actionsHtml}</div>
+                    </div>
+                `;
+            });
+        }
+
+        async function handleAddSummary() {
+            if (!currentUser) return;
+            const text = document.getElementById('summary-text-input').value.trim();
+            if (!text) return;
+
+            const files = Array.from(document.getElementById('summary-images-input').files);
+            const imagesData = [];
+            for (const f of files) {
+                if (!isValidImageFile(f)) return;
+                imagesData.push(await readFileAsDataURL(f));
+            }
+
+            state.summaries.push({
+                id: state.summaries.length ? Math.max(...state.summaries.map(x => x.id)) + 1 : 1,
+                bookId: activeBookId,
+                authorUsername: currentUser.username,
+                text,
+                date: new Date().toISOString().slice(0, 10),
+                images: imagesData
+            });
+
+            saveState();
+            document.getElementById('summary-text-input').value = '';
+            document.getElementById('summary-images-input').value = '';
+            renderSummariesForBook(activeBookId);
+            refreshAdminViews();
+        }
+
+        function openEditSummary(summaryId) {
+            const s = state.summaries.find(x => x.id === summaryId);
+            if (!s || !currentUser || s.authorUsername !== currentUser.username) return;
+            editingSummaryId = summaryId;
+            document.getElementById('edit-summary-text').value = s.text;
+            document.getElementById('edit-summary-modal').style.display = 'flex';
+        }
+
+        function saveEditedSummary() {
+            const newText = document.getElementById('edit-summary-text').value.trim();
+            if (!newText) return;
+            const s = state.summaries.find(x => x.id === editingSummaryId);
+            if (s && currentUser && s.authorUsername === currentUser.username) {
+                s.text = newText;
+                saveState();
+                renderSummariesForBook(activeBookId);
+            }
+            closeModal('edit-summary-modal');
+        }
+
+        function adminOrOwnerDeleteSummary(summaryId) {
+            const s = state.summaries.find(x => x.id === summaryId);
+            if (!s || !currentUser) return;
+            const isOwner = currentUser.username === s.authorUsername;
+            const isAdmin = currentUser.role === 'ADMIN';
+            if (!isOwner && !isAdmin) return;
+
+            state.summaries = state.summaries.filter(x => x.id !== summaryId);
+            saveState();
+            renderSummariesForBook(activeBookId);
+            refreshAdminViews();
+        }
+
+        // Reporting & Moderation
+        function reportTarget(targetType, targetId) {
+            if (!currentUser) return;
+            const reason = prompt(state.lang === 'en' ? 'Enter report reason:' : 'أدخلي سبب البلاغ:');
+            if (!reason || !reason.trim()) return;
+
+            state.reports.push({
+                id: state.reports.length ? Math.max(...state.reports.map(x => x.id)) + 1 : 1,
+                reporter: currentUser.username,
+                reason: reason.trim(),
+                targetType,
+                targetId,
+                status: 'pending'
+            });
+            saveState();
+        }
+
+        function updateReportStatus(reportId, newStatus) {
+            const rep = state.reports.find(r => r.id === reportId);
+            if (!rep) return;
+            rep.status = newStatus;
+
+            if (newStatus === 'content removed' && rep.targetType === 'summary') {
+                state.summaries = state.summaries.filter(s => s.id !== rep.targetId);
+                if (activeBookId) renderSummariesForBook(activeBookId);
+            }
+
+            saveState();
+            refreshAdminViews();
+        }
+
+        // Admin Reports & Users
+        function refreshAdminViews() {
+            document.getElementById('stat-books-count').innerText = state.books.length;
+            document.getElementById('stat-summaries-count').innerText = state.summaries.length;
+            document.getElementById('stat-users-count').innerText = state.users.length;
+            document.getElementById('stat-admins-count').innerText = state.users.filter(u => u.role === 'ADMIN').length;
+
+            const latestEl = document.getElementById('stat-latest-book');
+            if (state.books.length > 0) {
+                const last = state.books[state.books.length - 1];
+                latestEl.innerText = `[${last.title}] — ${last.author} (${last.year})`;
+            } else {
+                latestEl.innerText = '—';
+            }
+
+            const usersBody = document.getElementById('users-table-body');
+            usersBody.innerHTML = '';
+            state.users.forEach((u, idx) => {
+                const badge = u.role === 'ADMIN'
+                    ? `<span class="badge-admin">ADMIN</span>`
+                    : `<span class="badge-user">USER</span>`;
+                usersBody.innerHTML += `
+                    <tr>
+                        <td>${idx + 1}</td>
+                        <td><strong>${u.username}</strong></td>
+                        <td>${badge}</td>
+                    </tr>
+                `;
+            });
+
+            const repBody = document.getElementById('reports-table-body');
+            repBody.innerHTML = '';
+            if (state.reports.length === 0) {
+                repBody.innerHTML = `<tr><td colspan="6" style="text-align:center; color:var(--muted);">${t('noReports')}</td></tr>`;
+            } else {
+                state.reports.forEach(r => {
+                    repBody.innerHTML += `
+                        <tr>
+                            <td>${r.id}</td>
+                            <td>${r.reporter}</td>
+                            <td>${r.reason}</td>
+                            <td>${r.targetType} #${r.targetId}</td>
+                            <td><span class="status-badge">${r.status}</span></td>
+                            <td style="display:flex; gap:0.35rem; flex-wrap:wrap;">
+                                <button class="btn btn-outline btn-sm" onclick="updateReportStatus(${r.id}, 'reviewed')">reviewed</button>
+                                <button class="btn btn-guest btn-sm" onclick="updateReportStatus(${r.id}, 'dismissed')">dismissed</button>
+                                <button class="btn btn-danger btn-sm" onclick="updateReportStatus(${r.id}, 'content removed')">remove</button>
+                            </td>
+                        </tr>
+                    `;
+                });
+            }
+        }
+
+        // Init
+        applyLanguage();
+        renderCategoryFilters();
+        renderCategoryCheckboxes();
+        renderCatalog();
+        updateUserUI(false);
+        if (state.session && state.session.active) {
+            document.getElementById('welcome-screen').classList.add('hidden');
+        }
+    </script>
+</body>
+</html>
