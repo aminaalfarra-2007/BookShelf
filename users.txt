@@ -1,4 +1,4 @@
 admin|admin123|ADMIN
 user|user123|USER
-userr|user123|USER
-admiin|admin9|USER
+user2|user123|USER
+admin2|admin123|ADMIN
