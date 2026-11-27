@@ -1,9 +1,5 @@
-1|بداية ونهاية|نجيب محفوظ|1949|رواية اجتماعية تناقش طموح أسرة مصرية وتحدياتها.|covers/bidaya.jpg
-2|بداية ونهاية|نجيب محفوظ|1949|رواية اجتماعية تناقش طموح أسرة مصرية وتحدياتها.|covers/bidaya.jpg
-3|بداية ونهاية|نجيب محفوظ|1949|رواية اجتماعية تناقش طموح أسرة مصرية وتحدياتها.|covers/bidaya.jpg
-4|بداية ونهاية|نجيب محفوظ|1949|1|
-4|نرجس العزلة|باسم|1990|12|
-4|نرجس العزلة|باسم|1990|12|0
-5|ABC|RASEEL|1990|2|0
-6|HHH|JON|1890|14|0
-7|الخطة السرية|احمد خيري العمري|2007|6|0
+1|The Alchemist|Paulo Coelho|1988|Fiction, Philosophy|A mystical story following Santiago, an Andalusian shepherd boy who yearns to travel in search of a worldly treasure.
+2|Clean Code|Robert C. Martin|2008|Technology, Software Engineering|A practical handbook of agile software craftsmanship, focusing on principles, patterns, and practices of writing readable code.
+3|1984|George Orwell|1949|Dystopian, Classics|A dystopian novel examining the dangers of totalitarianism, mass surveillance, and repressive control.
+4|Atomic Habits|James Clear|2018|Self-Help, Psychology|A comprehensive framework for improving every day through small, incremental changes that compound over time.
+5|To Kill a Mockingbird|Harper Lee|1960|Fiction, Classics|A classic novel set in the American South during the 1930s, exploring themes of racial injustice and human nature.
